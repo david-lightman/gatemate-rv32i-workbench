@@ -1,0 +1,11 @@
+#
+# GateMate Pin Constraint File (CCF)
+# Board: Olimex GateMateA1-EVB Rev C
+# Top: soc_workbench
+#
+
+Pin_in   "clk"     Loc = "IO_SB_A8";
+Pin_in   "btn"     Loc = "IO_SB_B7" | SCHMITT_TRIGGER=true;
+Pin_out  "led"     Loc = "IO_SB_B6";
+Pin_out  "uart_tx" Loc = "IO_SA_B6";
+Pin_in   "uart_rx" Loc = "IO_SA_A6";

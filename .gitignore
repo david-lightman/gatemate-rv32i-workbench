@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# GateMate FPGA / RISC-V build outputs
+build/
+common/firmware/firmware.bin
+common/firmware/firmware.elf
+common/firmware/firmware.lst
