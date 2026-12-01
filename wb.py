@@ -20,7 +20,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 IMAGE = "gatemate-rv32i-workbench"
-DEFAULT_PROJECT = os.path.join("projects", "00-workbench")
+DEFAULT_PROJECT = os.path.join("projects", "0-workbench")
 
 
 def find_container_runtime() -> str:
