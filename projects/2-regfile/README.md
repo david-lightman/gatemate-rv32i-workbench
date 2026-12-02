@@ -4,16 +4,24 @@
 
 ---
 
-## Architecture & ISA Reference
+## Architecture & ISA Reference *(Background Reading)*
 
-### 1. The RV32I Register File (`x0`–`x31`) — *ISA §2.1 (pp. 23–24)*
+> [!NOTE]
+> The sections below explain **how the RISC-V spec works** before you write any Verilog. Nothing here asks you to edit code yet—the hands-on steps start in **Lab 2** further down.
 
-- RV32I provides **32 integer registers** (`x0`–`x31`), each **32 bits** wide (`XLEN = 32`).
-- **`x0` (`zero`) is hardwired to all zeros:** reads from `x0` *always* return `32'd0`, and writes to `x0` are discarded.
-- **How we build it in Verilog:**
-  - Declare storage only for `x1`–`x31` (`reg [31:0] regs [1:31];`) so synthesis doesn't allocate 32 unused flip-flops for `x0`.
-  - Guard **both** reads (`(idx == 5'd0) ? 32'd0 : regs[idx]`) and writes (`if (rd != 5'd0)`). Never index `regs[1:31]` with `5'd0` without the read mux!
-  - Clear `regs[1]`–`regs[31]` to `32'd0` inside `if (rst)` so the hardware monitor starts in a clean, deterministic state after reset.
+### 1. How the RV32I Register File Works — *ISA §2.1 (pp. 23–24)*
+
+In Project 1, our CPU only had two internal registers: `PC` and `IR`. Real programs also need fast scratchpad variables inside the CPU. In RV32I, that scratchpad is a **Register File** made of **32 integer registers (`x0`–`x31`)**, each **32 bits** wide (`XLEN = 32`).
+
+One register—**`x0` (`zero`)**—has a special rule in the RISC-V ISA:
+- **Reading `x0` always returns `0`.**
+- **Writing to `x0` does nothing** (the value is silently thrown away).
+
+Because `x0` is permanently zero, our Verilog register file only needs actual flip-flop storage for **`x1` through `x31`**. In hardware terms, that means:
+- `regs[1:31]` holds 31 thirty-two-bit registers (saving 32 unused flip-flops for `x0`).
+- Any read checks whether the register index is `0` first—returning `32'd0` for `x0`, or `regs[idx]` for `x1`–`x31`.
+- Any write checks `rd != 5'd0` before updating `regs[rd]`.
+- On hardware reset (`rst`), clearing `regs[1]`–`regs[31]` to `0` keeps the monitor UI clean and predictable.
 
 ### 2. `ADDI rd, rs1, imm` — *ISA §2.4.1 (p. 28) & Ch. 36 (p. 585)*
 
@@ -70,17 +78,39 @@ wire [31:0] imm_i = {{20{ir[31]}}, ir[31:20]};
 
 #### What You Add to `../../rv32i.v`
 
-1. **Step 1 — Register File (`regs[1:31]`), `x0` read mux, and `rst` clear:**
-   - Declare `reg [31:0] regs [1:31];` and `integer i;`.
-   - Inside `if (rst)`, add `for (i = 1; i < 32; i = i + 1) regs[i] <= 32'd0;`.
-   - Add `wire [31:0] rs1_val = (rs1 == 5'd0) ? 32'd0 : regs[rs1];`.
+1. **Step 1 — Create the Register File (`regs[1:31]`), reset it, and wire `rs1_val`:**
+   - In Verilog, an array of 31 thirty-two-bit registers (indices `1` through `31`) plus a loop variable `i` is declared alongside `pc` and `ir` like this:
+     ```verilog
+     reg [31:0] regs [1:31];
+     integer i;
+     ```
+   - Inside `if (rst)` in your `always @(posedge clk)` block, clear all 31 registers to `0` using a `for` loop:
+     ```verilog
+     for (i = 1; i < 32; i = i + 1)
+         regs[i] <= 32'd0;
+     ```
+   - Outside the `always` block (in combinational logic), read `rs1` using Verilog's ternary operator (`condition ? if_true : if_false`) so `x0` always evaluates to `0` without ever indexing `regs[0]`:
+     ```verilog
+     wire [31:0] rs1_val = (rs1 == 5'd0) ? 32'd0 : regs[rs1];
+     ```
 2. **Step 2 — Decode `ADDI` (`is_addi`):**
-   - Add `wire is_addi = (opcode == 7'b0010011) && (funct3 == 3'b000);` (this replaces `is_nop`!).
+   - Replace `is_nop` with `is_addi` (since `NOP` is just `ADDI x0, x0, 0`):
+     ```verilog
+     wire is_addi = (opcode == 7'b0010011) && (funct3 == 3'b000);
+     ```
 3. **Step 3 — Execute `ADDI` in `S_EXEC`:**
-   - Inside `is_addi:`, write `if (rd != 5'd0) regs[rd] <= rs1_val + imm_i;` alongside `pc <= pc + 32'd4;` and `state <= S_FETCH;`.
+   - Replace your `is_nop:` branch in `S_EXEC` with `is_addi:`:
+     ```verilog
+     is_addi: begin
+         if (rd != 5'd0)
+             regs[rd] <= rs1_val + imm_i;
+         pc    <= pc + 32'd4;
+         state <= S_FETCH;
+     end
+     ```
 4. **Step 4 — Enable the Monitor's Register Panel:**
-   - Change `dbg_caps` from `4'b0111` to `4'b1111`.
-   - Wire `dbg_reg_data = (dbg_reg_idx == 5'd0) ? 32'd0 : regs[dbg_reg_idx];`.
+   - Change `dbg_caps` from `4'b0111` to `4'b1111` (bit `[3]` turns on `x0`–`x31` in the web UI).
+   - Using the same `? :` pattern from Step 1, replace `assign dbg_reg_data = 32'd0;` with a read from `regs[dbg_reg_idx]` that returns `32'd0` when `dbg_reg_idx == 5'd0`.
 
 ---
 
