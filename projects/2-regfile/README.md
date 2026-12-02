@@ -62,6 +62,9 @@ In two's-complement binary, the **leftmost bit** tells you the sign (`0` for pos
 
 Copying that leftmost sign bit (`ir[31]`) into all 20 upper bits is **sign extension**—it preserves the exact signed value when widening a 12-bit immediate to 32 bits.
 
+> [!NOTE]
+> **`ADDI` still does full 32-bit math** (`32-bit rs1 + sign_extend(12-bit imm) → 32-bit rd`)—if `x1` holds `0x1234_5678`, `addi x1, x1, 1` gives `0x1234_5679`. Only the inline constant is limited to 12 bits (`-2048` to `+2047`); full 32-bit constants are built in a later lab by pairing **`LUI`** (top 20 bits) with **`ADDI`** (bottom 12 bits).
+
 ### 3. When Is It Safe to Write `rd`?
 
 Because `ir` was latched from BRAM at the end of `S_FETCH_WAIT`, `ir` is completely stable throughout **`S_EXEC`**. Combinational decode, `rs1_val` lookup, and `rs1_val + imm_i` all settle before the `S_EXEC` clock edge—so writing `regs[rd]` on `posedge clk` inside `S_EXEC` (gated by `else if (ce)`) is safe even when `rs1 == rd` (e.g., `addi x1, x1, 1`).
