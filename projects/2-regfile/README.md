@@ -38,9 +38,29 @@ Because `x0` is permanently zero, our Verilog register file only needs actual fl
 ```
 
 - **Operation:** $\text{rd} = \text{rs1} + \text{sign\_extend}(\text{imm}[11:0])$
-- **Sign Extension (*§2.3, Fig. 1, pp. 26–27*):** `imm[11:0]` (`ir[31:20]`) is a 12-bit signed two's-complement number (`-2048` to `+2047`). Replicating the sign bit `ir[31]` 20 times on the left (`{{20{ir[31]}}, ir[31:20]}`) turns `-1` (`12'hFFF`) into `32'hFFFF_FFFF` before adding to 32-bit `rs1`.
 - **Overflow (*§2.4 / §2.4.1*):** RV32I integer math never traps on overflow—it simply keeps the low 32 bits (wraparound modulo $2^{32}$), which Verilog's `+` operator does natively.
 - **`NOP`, `HINT`s, `LI`, and `MV` (*§2.4.3 p. 29, §2.9 pp. 37–38*):** You do **not** need a separate `is_nop` decoder! Because `NOP` is `ADDI x0, x0, 0` and `x0` ignores writes, `ADDI` handles `NOP`, all `ADDI x0, rs1, imm` HINTs, **`LI rd, imm`** (`ADDI rd, x0, imm`), and **`MV rd, rs1`** (`ADDI rd, rs1, 0`) automatically.
+
+#### Why Do We Need Sign Extension? (*ISA §2.3, Fig. 1, pp. 26–27*)
+
+Our CPU registers are **32 bits wide**, so in two's-complement math, `-3` in a 32-bit register is:
+```text
+1111 1111 1111 1111 1111 1111 1111 1101   (0xFFFF_FFFD = -3)
+```
+When you add `10 + (-3)` in 32 bits (`0x0000_000A + 0xFFFF_FFFD`), the carry wraps off the top of bit 31 and leaves `0x0000_0007` (`7`).
+
+Inside an `ADDI` instruction, though, `opcode`, `rd`, `funct3`, and `rs1` already take up 20 of the 32 bits—leaving only **12 bits** for the constant (`-2048` to `+2047`). In 12-bit two's-complement, `-3` is:
+```text
+1111 1111 1101   (0xFFD = -3 in 12 bits)
+```
+
+If the CPU simply filled the missing 20 upper bits with `0`s instead of `1`s, `0xFFD` would turn into `0x0000_0FFD` (**`+4093`**), and `addi x2, x1, -3` would compute `10 + 4093 = 4103` instead of `7`!
+
+In two's-complement binary, the **leftmost bit** tells you the sign (`0` for positive/zero, `1` for negative):
+- `+5` in 12 bits starts with `0` (`0000_0000_0101`) → copying `0` into the upper 20 bits keeps it **`+5`** in 32 bits.
+- `-3` in 12 bits starts with `1` (`1111_1111_1101`) → copying `1` into the upper 20 bits keeps it **`-3`** in 32 bits (`0xFFFF_FFFD`).
+
+Copying that leftmost sign bit (`ir[31]`) into all 20 upper bits is **sign extension**—it preserves the exact signed value when widening a 12-bit immediate to 32 bits.
 
 ### 3. When Is It Safe to Write `rd`?
 
