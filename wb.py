@@ -6,8 +6,8 @@ Wraps Docker/Podman container builds, openFPGALoader flashing, and the Web UI.
 
 Usage:
   python3 wb.py setup                 # Build the toolchain container image
-  python3 wb.py build [project]       # Synthesize & P&R (default: projects/00-bootstrap)
-  python3 wb.py flash [project]       # Flash bitstream to GateMate
+  python3 wb.py build                 # Synthesize & P&R rv32i.v at repo root
+  python3 wb.py flash                 # Flash bitstream to GateMate
   python3 wb.py ui [--port PORT]      # Launch the Web Hardware Monitor
 """
 
@@ -20,7 +20,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 IMAGE = "gatemate-rv32i-workbench"
-DEFAULT_PROJECT = os.path.join("projects", "0-workbench")
+DEFAULT_PROJECT = "."
 
 
 def find_container_runtime() -> str:
@@ -49,9 +49,10 @@ def cmd_firmware(_args):
 
 def cmd_build(args):
     rt = find_container_runtime()
-    proj = args.project.replace("\\", "/")
+    proj = args.project.replace("\\", "/").strip("/")
+    workdir = "/work" if proj in ("", ".") else f"/work/{proj}"
     vol = f"{ROOT}:/work"
-    run([rt, "run", "--rm", "-v", vol, "-w", f"/work/{proj}", IMAGE,
+    run([rt, "run", "--rm", "-v", vol, "-w", workdir, IMAGE,
          "make", f"BOARD_NAME={args.target}", "bitstream"])
 
 

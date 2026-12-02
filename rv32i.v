@@ -1,11 +1,11 @@
 `timescale 1ns / 1ps
 
 //
-// Project 0: Blank RV32I CPU Socket
+// RV32I CPU Core
 //
-// No CPU logic is implemented here yet. All capability bits (dbg_caps) are 0,
-// so the RV32I Workbench monitor honestly reports N/A for PC, IR, FSM, and
-// x0-x31 while proving that the FPGA, USB-C link, and 16 KB BRAM work.
+// Starts as the Project 0 blank socket (all dbg_caps = 0, monitor reports N/A)
+// and grows chapter by chapter as you follow projects/0-workbench through the
+// later labs.
 //
 module rv32i (
     input  wire        clk,

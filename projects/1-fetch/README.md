@@ -132,7 +132,7 @@ flowchart TD
 
 ## Lab 1: Build the Fetch & Control FSM
 
-Open [rv32i.v](rv32i.v). This is your CPU module—the workbench (`soc_workbench.v`) already wires `clk`, `rst`, `ce`, `mem_addr`, `mem_rdata`, and the debug outputs to it.
+Open [rv32i.v](../../rv32i.v) at the repository root. This is your single evolving CPU module—`soc_workbench.v` already wires `clk`, `rst`, `ce`, `mem_addr`, `mem_rdata`, and the debug outputs to it.
 
 ### Why Does the FSM Have These States? (ISA vs. Microarchitecture)
 
@@ -167,8 +167,8 @@ S_FETCH: begin
 end
 ```
 
-#### What You Implement (`TODO`s in `rv32i.v`)
-Look for the five `TODO (Lab 1 - Step N)` comments in [rv32i.v](rv32i.v):
+#### What You Implement in `../../rv32i.v`
+Follow these 5 steps in [rv32i.v](../../rv32i.v) (and flip `dbg_caps` from `4'b0000` to `4'b0111` so PC, IR, and FSM/Step go live in the monitor):
 
 1. **Step 1 — Create and wire `PC` and `IR`:**
    - **What is `PC`?** The **Program Counter** is a 32-bit register that holds the byte address of the instruction currently being fetched (`0x00000000`, `0x00000004`, `0x00000008`, …—stepping by `4` because each RV32I instruction is 4 bytes wide). Wiring **`mem_addr = pc`** is how the CPU tells the FPGA's BRAM *which* memory address to read during `S_FETCH`.
@@ -227,8 +227,8 @@ Look for the five `TODO (Lab 1 - Step N)` comments in [rv32i.v](rv32i.v):
 From `gatemate-rv32i-workbench/`:
 
 ```bash
-python3 wb.py build projects/1-fetch
-python3 wb.py flash projects/1-fetch
+python3 wb.py build
+python3 wb.py flash
 python3 wb.py ui
 ```
 

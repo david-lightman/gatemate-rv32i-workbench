@@ -59,27 +59,28 @@ flowchart LR
 
 ## Lab 2: Build the Register File & `ADDI`
 
-Open [rv32i.v](rv32i.v). Project 1's fetch loop (`S_FETCH`, `S_FETCH_WAIT`, `EBREAK`, and `S_HALTED`) is already wired as your clean baseline.
+Open your evolving [rv32i.v](../../rv32i.v) at the repository root (keeping your Lab 1 fetch loop, `PC`, `IR`, `EBREAK`, and comments intact).
 
-#### Worked Example (Already in `rv32i.v`): Sign-Extension
+#### Sign-Extension Helper
+Add this combinational wire in your decode section:
 ```verilog
 wire [31:0] imm_i = {{20{ir[31]}}, ir[31:20]};
 ```
 `{20{ir[31]}}` copies the sign bit (`ir[31]`) 20 times and concatenates it with the 12 immediate bits `ir[31:20]`.
 
-#### What You Implement (`TODO`s in `rv32i.v`)
+#### What You Add to `../../rv32i.v`
 
 1. **Step 1 — Register File (`regs[1:31]`), `x0` read mux, and `rst` clear:**
-   - Uncomment `reg [31:0] regs [1:31];`.
-   - Inside `if (rst)`, add a `for (i = 1; i < 32; i = i + 1) regs[i] <= 32'd0;` loop.
-   - Wire `rs1_val` so `rs1 == 5'd0` returns `32'd0` and any other index returns `regs[rs1]`.
+   - Declare `reg [31:0] regs [1:31];` and `integer i;`.
+   - Inside `if (rst)`, add `for (i = 1; i < 32; i = i + 1) regs[i] <= 32'd0;`.
+   - Add `wire [31:0] rs1_val = (rs1 == 5'd0) ? 32'd0 : regs[rs1];`.
 2. **Step 2 — Decode `ADDI` (`is_addi`):**
-   - Check `opcode == 7'b0010011` (`OP-IMM`) and `funct3 == 3'b000` (`ADDI`).
+   - Add `wire is_addi = (opcode == 7'b0010011) && (funct3 == 3'b000);` (this replaces `is_nop`!).
 3. **Step 3 — Execute `ADDI` in `S_EXEC`:**
    - Inside `is_addi:`, write `if (rd != 5'd0) regs[rd] <= rs1_val + imm_i;` alongside `pc <= pc + 32'd4;` and `state <= S_FETCH;`.
 4. **Step 4 — Enable the Monitor's Register Panel:**
    - Change `dbg_caps` from `4'b0111` to `4'b1111`.
-   - Wire `dbg_reg_data` with the same `x0 == 0` guard: `(dbg_reg_idx == 5'd0) ? 32'd0 : regs[dbg_reg_idx];`.
+   - Wire `dbg_reg_data = (dbg_reg_idx == 5'd0) ? 32'd0 : regs[dbg_reg_idx];`.
 
 ---
 
@@ -88,8 +89,8 @@ wire [31:0] imm_i = {{20{ir[31]}}, ir[31:20]};
 From `gatemate-rv32i-workbench/`:
 
 ```bash
-python3 wb.py build projects/2-regfile
-python3 wb.py flash projects/2-regfile
+python3 wb.py build
+python3 wb.py flash
 python3 wb.py ui
 ```
 
