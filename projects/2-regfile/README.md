@@ -1,0 +1,113 @@
+# Project 2: Register File (`x0`–`x31`) & `ADDI`
+
+**Goal:** In Project 1, our CPU learned to fetch 32-bit instructions from BRAM and execute `NOP` and `EBREAK`, but the **`── registers ──`** panel in the monitor still shows **`N/A`**. In Project 2, we add the 32×32-bit RV32I **Register File** (`x0`–`x31`), implement **sign-extension** for 12-bit immediates, and build our first real arithmetic instruction: **`ADDI`**. Once `ADDI` is in place, `NOP`, `LI` (small immediates), and `MV` all work automatically.
+
+---
+
+## ISA & Architecture Summary (Reviewed Against `riscv-unprivileged.pdf` v20260120)
+
+### 1. The RV32I Register File (`x0`–`x31`) — *ISA §2.1 (pp. 23–24)*
+
+- RV32I provides **32 integer registers** (`x0`–`x31`), each **32 bits** wide (`XLEN = 32`).
+- **`x0` (`zero`) is hardwired to all zeros:** reads from `x0` *always* return `32'd0`, and writes to `x0` are discarded.
+- **Best-practice RTL pattern:**
+  - Allocate flip-flops only for `x1`–`x31` (`reg [31:0] regs [1:31];`)—no wasted storage for `x0`.
+  - Enforce `x0 == 0` on **both** reads (`(idx == 5'd0) ? 32'd0 : regs[idx]`) and writes (`if (rd != 5'd0)`). Never index `regs[1:31]` with `5'd0` without the mux!
+  - Clear `regs[1]`–`regs[31]` to `32'd0` inside `if (rst)` so the hardware monitor starts in a clean, deterministic state after reset.
+
+### 2. `ADDI rd, rs1, imm` — *ISA §2.4.1 (p. 28) & Ch. 36 (p. 585)*
+
+`ADDI` uses the exact same I-Type layout we saw for `NOP`, except `rd`, `rs1`, and `imm[11:0]` are now general inputs and outputs:
+
+```text
+ 31                20 19     15 14    12 11     7 6        0
++--------------------+---------+--------+--------+----------+
+|     imm[11:0]      |   rs1   | funct3 |   rd   |  opcode  |
++--------------------+---------+--------+--------+----------+
+          12              5         3        5         7
+        offset           src      ADDI     dest     OP-IMM
+                                 (000)            (0010011)
+```
+
+- **Operation:** $\text{rd} = \text{rs1} + \text{sign\_extend}(\text{imm}[11:0])$
+- **Sign Extension (*§2.3, Fig. 1, pp. 26–27*):** `imm[11:0]` (`ir[31:20]`) is a 12-bit signed two's-complement number (`-2048` to `+2047`). Replicating the sign bit `ir[31]` 20 times on the left (`{{20{ir[31]}}, ir[31:20]}`) turns `-1` (`12'hFFF`) into `32'hFFFF_FFFF` before adding to 32-bit `rs1`.
+- **Overflow (*§2.4 / §2.4.1*):** RV32I integer math never traps on overflow—it simply keeps the low 32 bits (wraparound modulo $2^{32}$), which Verilog's `+` operator does natively.
+- **`NOP`, `HINT`s, `LI`, and `MV` (*§2.4.3 p. 29, §2.9 pp. 37–38*):** You do **not** need a separate `is_nop` decoder! Because `NOP` is `ADDI x0, x0, 0` and `x0` ignores writes, `ADDI` handles `NOP`, all `ADDI x0, rs1, imm` HINTs, **`LI rd, imm`** (`ADDI rd, x0, imm`), and **`MV rd, rs1`** (`ADDI rd, rs1, 0`) automatically.
+
+### 3. When Is It Safe to Write `rd`?
+
+Because `ir` was latched from BRAM at the end of `S_FETCH_WAIT`, `ir` is completely stable throughout **`S_EXEC`**. Combinational decode, `rs1_val` lookup, and `rs1_val + imm_i` all settle before the `S_EXEC` clock edge—so writing `regs[rd]` on `posedge clk` inside `S_EXEC` (gated by `else if (ce)`) is safe even when `rs1 == rd` (e.g., `addi x1, x1, 1`).
+
+---
+
+## Architecture Target for Project 2
+
+```mermaid
+flowchart LR
+    PC["PC (mem_addr)"] --> MEM["ram_tgt Port A"]
+    MEM -->|"mem_rdata (S_FETCH_WAIT)"| IR["IR"]
+    IR -->|"ir[19:15] = rs1"| RF["RegFile (regs[1:31], x0=0)"]
+    IR -->|"ir[31:20]"| SEXT["Sign-Extend ({{20{ir[31]}}, ir[31:20]})"]
+    RF -->|"rs1_val"| ADD["ALU Adder (+)"]
+    SEXT -->|"imm_i"| ADD
+    ADD -->|"S_EXEC: if rd != 0"| RF
+    IR -->|"opcode / funct3"| FSM["Control FSM"]
+    RF -->|"dbg_reg_idx -> dbg_reg_data"| WB["Workbench Monitor (dbg_caps = 4'b1111)"]
+```
+
+---
+
+## Lab 2: Build the Register File & `ADDI`
+
+Open [rv32i.v](rv32i.v). Project 1's fetch loop (`S_FETCH`, `S_FETCH_WAIT`, `EBREAK`, and `S_HALTED`) is already wired as your clean baseline.
+
+#### Worked Example (Already in `rv32i.v`): Sign-Extension
+```verilog
+wire [31:0] imm_i = {{20{ir[31]}}, ir[31:20]};
+```
+`{20{ir[31]}}` copies the sign bit (`ir[31]`) 20 times and concatenates it with the 12 immediate bits `ir[31:20]`.
+
+#### What You Implement (`TODO`s in `rv32i.v`)
+
+1. **Step 1 — Register File (`regs[1:31]`), `x0` read mux, and `rst` clear:**
+   - Uncomment `reg [31:0] regs [1:31];`.
+   - Inside `if (rst)`, add a `for (i = 1; i < 32; i = i + 1) regs[i] <= 32'd0;` loop.
+   - Wire `rs1_val` so `rs1 == 5'd0` returns `32'd0` and any other index returns `regs[rs1]`.
+2. **Step 2 — Decode `ADDI` (`is_addi`):**
+   - Check `opcode == 7'b0010011` (`OP-IMM`) and `funct3 == 3'b000` (`ADDI`).
+3. **Step 3 — Execute `ADDI` in `S_EXEC`:**
+   - Inside `is_addi:`, write `if (rd != 5'd0) regs[rd] <= rs1_val + imm_i;` alongside `pc <= pc + 32'd4;` and `state <= S_FETCH;`.
+4. **Step 4 — Enable the Monitor's Register Panel:**
+   - Change `dbg_caps` from `4'b0111` to `4'b1111`.
+   - Wire `dbg_reg_data` with the same `x0 == 0` guard: `(dbg_reg_idx == 5'd0) ? 32'd0 : regs[dbg_reg_idx];`.
+
+---
+
+### How to Build, Flash, and Verify in the Monitor
+
+From `gatemate-rv32i-workbench/`:
+
+```bash
+python3 wb.py build projects/2-regfile
+python3 wb.py flash projects/2-regfile
+python3 wb.py ui
+```
+
+Once the web monitor opens (`http://127.0.0.1:8080`):
+
+1. Confirm **`── registers ──`** now shows **`00000000`** for `x0`–`x31` instead of `N/A`.
+2. Load this test program and click **Assemble & Load**:
+   ```asm
+   li   x1, 10        # addi x1, x0, 10  -> x1 = 0x0000000A
+   addi x2, x1, -3    # test sign-ext    -> x2 = 0x00000007
+   addi x0, x1, 99    # test x0 guard    -> x0 must stay 0x00000000!
+   mv   x3, x2        # addi x3, x2, 0   -> x3 = 0x00000007
+   ebreak
+   ```
+3. **Step** through each instruction (or click **Run**) and verify:
+   - `x0` (`zero`) stays **`0x00000000`** even after `addi x0, x1, 99`
+   - `x1` (`ra`) = **`0x0000000A`**
+   - `x2` (`sp`) = **`0x00000007`**
+   - `x3` (`gp`) = **`0x00000007`**
+   - `STATE` = **`S_HALTED`** at `EBREAK` (`PC = 0x00000010`)
+4. Click **Reset** and verify `x1`–`x3` clear back to `0x00000000`.
