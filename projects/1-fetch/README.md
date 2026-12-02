@@ -80,6 +80,9 @@ Concatenate left-to-right:
 0000_0000_0000  00000  000  00000  0010011  =  32'h0000_0013
 ```
 
+> [!NOTE]
+> **Looking up `NOP` in Chapter 36:** `NOP` does **not** have its own row in Chapter 36's instruction table. Because §2.4.3 defines `NOP` as `ADDI x0, x0, 0`, look up **`ADDI`** (p. 585) to find `funct3 = 000` and `opcode = 0010011` (`OP-IMM`). By contrast, `EBREAK` has its own row on p. 586.
+
 ### Instruction 2: `EBREAK` (ISA §2.8, p. 36 & Ch. 36, p. 586)
 
 Our second instruction, **`EBREAK`**, stops execution and signals a debugger breakpoint. It uses the same I-Type box boundaries under the `SYSTEM` opcode. Since `EBREAK` does not read or write registers, `rs1 = 0`, `rd = 0`, `funct3 = 000`, and the 12-bit `imm[11:0]` slot is reused as `funct12 = 1` to distinguish `EBREAK` from `ECALL` (`0`):
@@ -168,11 +171,47 @@ end
 Look for the five `TODO (Lab 1 - Step N)` comments in [rv32i.v](rv32i.v):
 
 1. **Step 1 — Create and wire `PC` and `IR`:**
-   - Declare `reg [31:0] pc = 32'h0000_0000;` and `reg [31:0] ir = 32'h0000_0000;`.
-   - Reset both to `32'h0000_0000` inside `if (rst)`.
-   - Wire `mem_addr = pc;`, `dbg_pc = pc;`, and `dbg_ir = ir;`.
+   - **What is `PC`?** The **Program Counter** is a 32-bit register that holds the byte address of the instruction currently being fetched (`0x00000000`, `0x00000004`, `0x00000008`, …—stepping by `4` because each RV32I instruction is 4 bytes wide). Wiring **`mem_addr = pc`** is how the CPU tells the FPGA's BRAM *which* memory address to read during `S_FETCH`.
+   - **What is `IR`?** The **Instruction Register** is a 32-bit holding register that captures `mem_rdata` once BRAM responds in `S_FETCH_WAIT`, keeping the instruction bits steady while `S_EXEC` decodes and runs them.
+   - In `rv32i.v`:
+     - Declare `reg [31:0] pc = 32'h0000_0000;` and `reg [31:0] ir = 32'h0000_0000;`.
+     - Reset both to `32'h0000_0000` inside `if (rst)`.
+     - Wire `mem_addr = pc;`, `dbg_pc = pc;`, and `dbg_ir = ir;`.
 2. **Step 2 — Decode `NOP` and `EBREAK` (`is_nop`, `is_ebreak`):**
-   - Slice `ir` (or compare the 32-bit pattern directly, or check `opcode`, `funct3`, `rd`, `rs1`, and `imm`/`funct12`) to detect `NOP` (`32'h0000_0013`) and `EBREAK` (`32'h0010_0073`).
+   - Look in the **Instruction Decode (Combinational)** section of `rv32i.v` (outside `always @(posedge clk)`). Decoding uses `wire`s so that as soon as `ir` is latched, `is_nop` and `is_ebreak` update immediately before the next clock edge.
+   - **Where does `32'h0000_0013` (often shortened to `32'h13`) come from?**  
+     Take the 32 bits from the `NOP` ISA diagram (`imm=0, rs1=0, funct3=000, rd=0, opcode=0010011`) and group them into 4-bit hex nibbles from left to right:
+     ```text
+     0000 0000 0000 0000 0000 0000 0001 0011
+       0    0    0    0    0    0    1    3   -->  32'h0000_0013  (same as 32'h13)
+     ```
+     *(In Verilog, `32'h` means "32-bit hexadecimal", `7'b` means "7-bit binary", and `5'd` means "5-bit decimal". Underscores like `_` are just visual separators.)*
+   - Doing the same nibble grouping for `EBREAK` (`funct12=1, rs1=0, funct3=000, rd=0, opcode=1110011`) gives:
+     ```text
+     0000 0000 0001 0000 0000 0000 0111 0011
+       0    0    1    0    0    0    7    3   -->  32'h0010_0073
+     ```
+   - **How to test `ir` in Verilog (two ways):**
+     - *Option A — Whole-instruction match (quickest for `NOP` and `EBREAK`):*
+       ```verilog
+       wire is_nop = (ir == 32'h0000_0013);
+       ```
+     - *Option B — Slice-by-slice match (what we'll use in later labs when `rd`, `rs1`, and `imm` vary):*  
+       Remember `opcode` (`ir[6:0]`) is the 7-bit instruction-family ID (`7'b0010011` = `OP-IMM`, `7'b1110011` = `SYSTEM`). Uncomment the slice `wire`s in `rv32i.v` and test each field:
+       ```verilog
+       wire [6:0]  opcode  = ir[6:0];
+       wire [4:0]  rd      = ir[11:7];
+       wire [2:0]  funct3  = ir[14:12];
+       wire [4:0]  rs1     = ir[19:15];
+       wire [11:0] funct12 = ir[31:20];
+
+       wire is_nop = (opcode  == 7'b0010011) && // OP-IMM
+                     (funct3  == 3'b000)     && // ADDI
+                     (rd      == 5'd0)       && // x0
+                     (rs1     == 5'd0)       && // x0
+                     (funct12 == 12'd0);        // imm = 0
+       ```
+   - Using either Option A or Option B as your guide, write `is_ebreak` right below `is_nop`!
 3. **Step 3 — `S_FETCH_WAIT`:**
    - BRAM now has the instruction on `mem_rdata`. Latch `ir <= mem_rdata;` and advance `state <= S_EXEC;`.
 4. **Step 4 — `S_EXEC`:**
