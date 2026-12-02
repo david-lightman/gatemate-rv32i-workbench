@@ -4,15 +4,15 @@
 
 ---
 
-## ISA & Architecture Summary (Reviewed Against `riscv-unprivileged.pdf` v20260120)
+## Architecture & ISA Reference
 
 ### 1. The RV32I Register File (`x0`–`x31`) — *ISA §2.1 (pp. 23–24)*
 
 - RV32I provides **32 integer registers** (`x0`–`x31`), each **32 bits** wide (`XLEN = 32`).
 - **`x0` (`zero`) is hardwired to all zeros:** reads from `x0` *always* return `32'd0`, and writes to `x0` are discarded.
-- **Best-practice RTL pattern:**
-  - Allocate flip-flops only for `x1`–`x31` (`reg [31:0] regs [1:31];`)—no wasted storage for `x0`.
-  - Enforce `x0 == 0` on **both** reads (`(idx == 5'd0) ? 32'd0 : regs[idx]`) and writes (`if (rd != 5'd0)`). Never index `regs[1:31]` with `5'd0` without the mux!
+- **How we build it in Verilog:**
+  - Declare storage only for `x1`–`x31` (`reg [31:0] regs [1:31];`) so synthesis doesn't allocate 32 unused flip-flops for `x0`.
+  - Guard **both** reads (`(idx == 5'd0) ? 32'd0 : regs[idx]`) and writes (`if (rd != 5'd0)`). Never index `regs[1:31]` with `5'd0` without the read mux!
   - Clear `regs[1]`–`regs[31]` to `32'd0` inside `if (rst)` so the hardware monitor starts in a clean, deterministic state after reset.
 
 ### 2. `ADDI rd, rs1, imm` — *ISA §2.4.1 (p. 28) & Ch. 36 (p. 585)*
