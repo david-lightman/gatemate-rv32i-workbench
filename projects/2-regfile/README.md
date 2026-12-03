@@ -165,3 +165,18 @@ Once the web monitor opens (`http://127.0.0.1:8080`):
    - `x3` (`gp`) = **`0x00000007`**
    - `STATE` = **`S_HALTED`** at `EBREAK` (`PC = 0x00000010`)
 4. Click **Reset** and verify `x1`–`x3` clear back to `0x00000000`.
+
+---
+
+### Homework: Write Your Own Program
+
+So far your CPU implements **`ADDI`**, **`NOP`**, and **`EBREAK`** (which also gives you **`LI`** and **`MV`** for 12-bit immediates).
+
+Without copying the smoke test above, write and assemble a small RV32I program in the monitor that:
+1. Loads **`42`** into `x1` (`0x0000002A`)
+2. Copies `x1` into `x2`
+3. Subtracts **`15`** from `x2` using a negative immediate so `x2` ends at **`27`** (`0x0000001B`)
+4. Leaves `x3` equal to **`x1 + 8`** (`50`, or `0x00000032`) without touching `x1`
+5. Tries to write **`99`** into `x0` and confirms `x0` stays **`0x00000000`**, then halts with `EBREAK`
+
+*(Bonus: Watch `IR` as you step through your `LI` and `MV` lines—you'll see the assembler encoded both as `ADDI` instructions with `opcode = 0x13`!)*
