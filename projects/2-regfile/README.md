@@ -175,7 +175,7 @@ So far your CPU implements **`ADDI`**, **`NOP`**, and **`EBREAK`** (which also g
 Without copying the smoke test above, write and assemble a small RV32I program in the monitor that:
 1. Loads **`42`** into `x1` (`0x0000002A`)
 2. Copies `x1` into `x2`
-3. Subtracts **`15`** from `x2` using a negative immediate so `x2` ends at **`27`** (`0x0000001B`)
+3. Subtracts **`15`** from `x2` using a negative immediate so `x2` contains **`27`** (`0x0000001B`)
 4. Leaves `x3` equal to **`x1 + 8`** (`50`, or `0x00000032`) without touching `x1`
 5. Tries to write **`99`** into `x0` and confirms `x0` stays **`0x00000000`**, then halts with `EBREAK`
 
