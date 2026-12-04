@@ -83,7 +83,7 @@
 # Test 8 (bit 8): LUI (full 32-bit LI + upper-20 check)
     lui  x1, 0x00001       # 0x00001000 (4096)
     srli x2, x1, 12        # must be 1
-    andi x3, x1, 0xFFF     # low 12 bits must be 0
+    slli x3, x1, 20        # shift off top 20 bits -> low 12 bits must be 0
     xori x30, x2, 1
     or   x30, x30, x3
     li   x4, 0x12345678    # full 32-bit LI (LUI + ADDI)
