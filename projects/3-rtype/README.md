@@ -151,16 +151,25 @@ end
 
 ---
 
-### Homework Part 2 — Assembly, Stepping Registers & Inspecting Memory
+### Homework Part 2 — Spacecraft Telemetry Challenge (With Final PASS/FAIL Grade)
 
-Write your own RV32I assembly program in the monitor using `ADDI`/`LI`, your new R-Type instructions, and `EBREAK` that exercises **every** category:
+You are writing flight-computer telemetry math for a tiny weather satellite—and your RV32I core doesn't have a `MUL` or `DIV` instruction yet! Using only `ADDI`/`LI`, your new R-Type instructions, and `EBREAK`, write an assembly program in the monitor that solves all four tasks:
 
-1. **Arithmetic (`ADD`, `SUB`):** Load two numbers into `x1` and `x2` (try a larger and smaller value, e.g., `15` and `6`), compute `x3 = x1 + x2` and `x4 = x2 - x1` (a negative result!).
-2. **Logic (`AND`, `OR`, `XOR`):** Test bit masking and toggling on `x5`, `x6`, `x7`.
-3. **Shifts (`SLL`, `SRL`, `SRA`):** Load `-16` (`0xFFFFFFF0`) into `x8` and shift amount `2` into `x9`. Compute both `srl x10, x8, x9` and `sra x11, x8, x9` so you can see the difference between `0`-fill (`0x3FFFFFFC`) and sign-fill (`0xFFFFFFFC`).
-4. **Signed vs. Unsigned Compare (`SLT`, `SLTU`):** Compare `-1` (`x12`) against `1` (`x13`) using both `slt x14, x12, x13` (expect `1`) and `sltu x15, x12, x13` (expect `0`).
+1. **Multiply Without `MUL` (Verify `SLL` + `ADD`):**
+   - Load a raw sensor reading `x1 = 12` (`12 °C`).
+   - Compute **`x3 = 5 * x1`** (`60`, or `0x0000003C`) by shifting left by `2` (`x1 << 2` = `4 * x1`) and adding `x1` (`(x1 << 2) + x1`).
+2. **Signed Calibration Divide (Verify `SRA`):**
+   - Load a negative calibration offset `x4 = -32` (`0xFFFFFFE0`).
+   - Divide it by `4` using **`SRA`** (`x4 >>> 2`) into `x5` so `x5 = -8` (`0xFFFFFFF8`).
+3. **Pack a 16-Bit Telemetry Word (Verify `SLL` + `AND` + `OR`):**
+   - Given `sensor_id` `x6 = 0x0A` and `reading` `x7 = 0x15C` (with an extra noisy bit `0x100`!), mask `x7` down to 8 bits (`x7 & 0xFF` → `0x5C`), shift `x6` left by `8` (`0x0A00`), and `OR` them into `x8 = 0x0A5C` (`2652` in decimal, fits in `addi`? Note `0x0A5C = 2652`, so check `x8 >> 8 == 0x0A` and `x8 & 0xFF == 0x5C`!).
+4. **Freeze-Alarm Flag (Verify `SLT` vs. `SLTU`):**
+   - Check whether `x5` (`-8`) is below freezing (`< 0`) using `slt x9, x5, x0` (expect `x9 = 1`).
 5. **Step & Inspect Memory:**
-   - Click **Assemble & Load**, then look at the **Memory** panel at `0x0000`: confirm the **first byte** of every R-Type instruction in little-endian RAM is **`33`** (`7'b0110011 = 0x33`), while `ADDI` instructions start with **`13`**, and `EBREAK` ends the program with `73 00 10 00`.
-   - Click **Step** through each instruction one by one, watching `PC` advance by `4`, `IR` match the 4 bytes in Memory (reversed byte order), and **`── registers ──`** update live until `S_HALTED`.
-6. **Self-Check Diagnostic ([test_rtype.asm](test_rtype.asm)):**
-   - Open [test_rtype.asm](test_rtype.asm) in the monitor (**File ▾ → Open…** or drag-and-drop), click **Run**, and check **`x31` (`t6`)** when `EBREAK` halts: **`0x00000000` = ALL 10 PASS**; any non-zero bit `0..9` flags the exact instruction that failed (e.g., bit `7` = `SRA`).
+   - Click **Assemble & Load** and inspect the **Memory** panel: confirm R-Type words start with **`33`** (even `rd`) or **`B3`** (odd `rd`), `ADDI` words start with **`13`**/`93`, and `EBREAK` is `73 00 10 00`.
+   - **Step** through the first few instructions to watch `PC`, `IR`, and `── registers ──` update live.
+6. **Final PASS/FAIL Grade (`x31`):**
+   - Add a self-check at the bottom of your program using `XOR` + `SLTU` + `OR` into `x31` (`x31 = 0` at start; check `x3 == 60`, `x5 == -8`, `(x8 >> 8) == 0x0A`, `x9 == 1`) before `EBREAK`:
+     - **`x31 == 0x00000000` → PASS**
+     - **`x31 != 0x00000000` → FAIL**
+   - Then run the full 10-instruction Kelly-Smith diagnostic ([test_rtype.asm](test_rtype.asm)) via **File ▾ → Open…** and verify **`x31 == 0x00000000`**!
