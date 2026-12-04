@@ -38,7 +38,13 @@ Notice how `opcode` (`ir[6:0]`), `rd` (`ir[11:7]`), `funct3` (`ir[14:12]`), and 
 
 1. **Logical vs. Arithmetic Right Shift (`SRL` vs. `SRA`)**
    - **Logical right shift (`SRL` — Shift Right Logical):** Shifts bits right and fills the empty bits on the left with **`0`**. Use this for unsigned bitfields.
-   - **Arithmetic right shift (`SRA` — Shift Right Arithmetic):** Shifts bits right and copies the **sign bit (`rs1_val[31]`)** into the empty bits on the left. That keeps negative two's-complement numbers negative (for example, `-8 >>> 1 = -4`).
+   - **Arithmetic right shift (`SRA` — Shift Right Arithmetic):** Shifts bits right and copies the **sign bit (`rs1_val[31]`)** into the empty bits on the left, preserving negative numbers when dividing by powers of 2.
+   - **Concrete example** (shown in 8 bits for `-8` = `1111_1000` shifted right by `1`):
+     ```text
+     SRL (logical):     1111_1000  >> 1  =  0111_1100   (+124 — lost the negative sign)
+     SRA (arithmetic):  1111_1000 >>> 1  =  1111_1100   (-4   — kept the sign: -8 / 2 = -4)
+     ```
+     *(For positive numbers starting with `0`, both fill `0`s on the left and give the same result.)*
    - In Verilog, `>>>` only performs an arithmetic shift when the left operand is **signed**: `$signed(rs1_val) >>> rs2_val[4:0]`.
 
 2. **5-Bit Shift Amount (`rs2_val[4:0]`)**
