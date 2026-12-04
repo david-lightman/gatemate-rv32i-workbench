@@ -162,5 +162,5 @@ Write your own RV32I assembly program in the monitor using `ADDI`/`LI`, your new
 5. **Step & Inspect Memory:**
    - Click **Assemble & Load**, then look at the **Memory** panel at `0x0000`: confirm the **first byte** of every R-Type instruction in little-endian RAM is **`33`** (`7'b0110011 = 0x33`), while `ADDI` instructions start with **`13`**, and `EBREAK` ends the program with `73 00 10 00`.
    - Click **Step** through each instruction one by one, watching `PC` advance by `4`, `IR` match the 4 bytes in Memory (reversed byte order), and **`── registers ──`** update live until `S_HALTED`.
-6. **Self-Check Test File ([test_rtype.asm](test_rtype.asm)):**
-   - You can also open [test_rtype.asm](test_rtype.asm) in the monitor (**File ▾ → Open…** or drag-and-drop), click **Run**, and check `x1`–`x16` against the expected hex values in the comments (paying special attention to `x11` = `0x3FFFFFFC` for `SRL` vs. `x12` = `0xFFFFFFFC` for `SRA`).
+6. **Self-Check Diagnostic ([test_rtype.asm](test_rtype.asm)):**
+   - Open [test_rtype.asm](test_rtype.asm) in the monitor (**File ▾ → Open…** or drag-and-drop), click **Run**, and check **`x31` (`t6`)** when `EBREAK` halts: **`0x00000000` = ALL 10 PASS**; any non-zero bit `0..9` flags the exact instruction that failed (e.g., bit `7` = `SRA`).
